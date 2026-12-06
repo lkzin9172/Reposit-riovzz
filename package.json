@@ -1,0 +1,16 @@
+{
+  "name": "guest-test-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API de teste com contas Guest para um aplicativo próprio",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
