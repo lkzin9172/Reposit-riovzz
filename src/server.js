@@ -8,7 +8,7 @@ app.use(express.json({ limit: "32kb" }));
 
 // Railway: configure um Volume com Mount Path /data.
 // Localmente, os dados ficam em ./data/db.json.
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "dados");
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const PORT = process.env.PORT || 3000;
 
