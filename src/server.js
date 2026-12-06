@@ -5,9 +5,8 @@ const path = require("node:path");
 
 const app = express();
 app.use(express.json({ limit: "32kb" }));
+app.use(express.urlencoded({ extended: true }));
 
-// Railway: configure um Volume com Mount Path /data.
-// Localmente, os dados ficam em ./data/db.json.
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const PORT = process.env.PORT || 3000;
@@ -35,6 +34,8 @@ function makeToken() {
   return crypto.randomBytes(32).toString("hex");
 }
 
+// ── rotas originais ──────────────────────────────────────────────
+
 app.get("/", (_req, res) => {
   res.json({
     name: "Guest Test API",
@@ -48,55 +49,97 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true, timestamp: new Date().toISOString() });
 });
 
-// Cria uma conta Guest no ambiente de teste.
 app.post("/guest/register", async (_req, res, next) => {
   try {
     const db = await readDb();
     const guestId = crypto.randomUUID();
     const token = makeToken();
-
-    db.guests.push({
-      guestId,
-      token,
-      createdAt: new Date().toISOString()
-    });
+    db.guests.push({ guestId, token, createdAt: new Date().toISOString() });
     await writeDb(db);
-
-    res.status(201).json({
-      ok: true,
-      guestId,
-      token,
-      message: "Conta Guest de teste criada."
-    });
+    res.status(201).json({ ok: true, guestId, token, message: "Conta Guest de teste criada." });
   } catch (err) {
     next(err);
   }
 });
 
-// Valida um token emitido por esta API de teste.
 app.post("/guest/session", async (req, res, next) => {
   try {
     const token = req.body && req.body.token;
     if (typeof token !== "string" || token.length < 20) {
       return res.status(400).json({ ok: false, error: "Envie um token válido." });
     }
-
     const db = await readDb();
     const guest = db.guests.find((item) => item.token === token);
-
     if (!guest) {
       return res.status(401).json({ ok: false, error: "Sessão não encontrada." });
     }
-
-    res.json({
-      ok: true,
-      guestId: guest.guestId,
-      createdAt: guest.createdAt
-    });
+    res.json({ ok: true, guestId: guest.guestId, createdAt: guest.createdAt });
   } catch (err) {
     next(err);
   }
 });
+
+// ── endpoints Free Fire — bypass de update + guest do Garena SDK ─
+
+app.all("/open/update", (_req, res) => {
+  res.json({ ret: 0, need_update: 0, message: "ok" });
+});
+
+app.all("/open/sdk/init", (_req, res) => {
+  res.json({ ret: 0, message: "ok", data: {} });
+});
+
+app.post("/api/v2/oauth/guest:register", async (_req, res, next) => {
+  try {
+    const db = await readDb();
+    const guestId = crypto.randomUUID();
+    const token = makeToken();
+    db.guests.push({ guestId, token, createdAt: new Date().toISOString() });
+    await writeDb(db);
+    res.json({ ret: 0, message: "ok", data: { uid: guestId, token, account_id: guestId } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/api/v2/oauth/guest/token:grant", async (req, res, next) => {
+  try {
+    const db = await readDb();
+    const uid = req.body?.uid;
+    const guest = uid ? db.guests.find(g => g.guestId === uid) : null;
+    const token = guest ? guest.token : makeToken();
+    const id = guest ? guest.guestId : crypto.randomUUID();
+    res.json({ ret: 0, message: "ok", data: { uid: id, access_token: token, open_id: "guest_" + id } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post("/game/guest/bind", (_req, res) => {
+  res.json({ ret: 0, message: "ok" });
+});
+
+app.all("/oauth/garena", async (_req, res, next) => {
+  try {
+    const db = await readDb();
+    const guestId = crypto.randomUUID();
+    const token = makeToken();
+    db.guests.push({ guestId, token, createdAt: new Date().toISOString() });
+    await writeDb(db);
+    res.json({ ret: 0, message: "ok", data: { token, uid: guestId } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// catch-all — qualquer endpoint do jogo que não foi mapeado retorna sucesso
+// o log mostra no Railway quais rotas o jogo está chamando
+app.use((req, res) => {
+  console.log(`[FF CATCH] ${req.method} ${req.path}`, JSON.stringify(req.body));
+  res.json({ ret: 0, result: 0, message: "ok", data: {} });
+});
+
+// ── error handler original ───────────────────────────────────────
 
 app.use((err, _req, res, _next) => {
   console.error(err);
