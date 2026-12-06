@@ -43,15 +43,8 @@ async function newGuest() {
   return { guestId, token };
 }
 
-// ── rotas originais ──────────────────────────────────────────────
-
 app.get("/", (_req, res) => {
-  res.json({
-    name: "Guest Test API",
-    status: "online",
-    purpose: "Backend de teste para aplicativo próprio",
-    endpoints: ["/health", "/guest/register", "/guest/session"]
-  });
+  res.json({ name: "Guest Test API", status: "online" });
 });
 
 app.get("/health", (_req, res) => {
@@ -78,13 +71,26 @@ app.post("/guest/session", async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// ── Free Fire — bypass update + Garena SDK guest ─────────────────
+app.all("/api/v1/game/local-requirement", (_req, res) => {
+  res.json({ ret: 0, result: 0, need_update: 0, message: "ok", data: {} });
+});
 
-// version check — diz pro jogo que não precisa atualizar
-app.all("/open/update",   (_req, res) => res.json({ ret: 0, need_update: 0, message: "ok" }));
-app.all("/open/sdk/init", (_req, res) => res.json({ ret: 0, message: "ok", data: {} }));
+app.all("/api/v1/game/local-requirement/user-info", (_req, res) => {
+  res.json({ ret: 0, result: 0, need_update: 0, message: "ok", data: {} });
+});
 
-// guest register via SDK da Garena
+app.all("/api/msdk", (_req, res) => {
+  res.json({ ret: 0, result: 0, message: "ok", data: {} });
+});
+
+app.all("/open/update", (_req, res) => {
+  res.json({ ret: 0, need_update: 0, message: "ok" });
+});
+
+app.all("/open/sdk/init", (_req, res) => {
+  res.json({ ret: 0, message: "ok", data: {} });
+});
+
 app.post("/api/v2/oauth/guest:register", async (_req, res, next) => {
   try {
     const g = await newGuest();
@@ -92,7 +98,6 @@ app.post("/api/v2/oauth/guest:register", async (_req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// guest token grant
 app.post("/api/v2/oauth/guest/token:grant", async (req, res, next) => {
   try {
     const db    = await readDb();
@@ -103,7 +108,9 @@ app.post("/api/v2/oauth/guest/token:grant", async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-app.post("/game/guest/bind", (_req, res) => res.json({ ret: 0, message: "ok" }));
+app.post("/game/guest/bind", (_req, res) => {
+  res.json({ ret: 0, message: "ok" });
+});
 
 app.all("/oauth/garena", async (_req, res, next) => {
   try {
@@ -112,14 +119,10 @@ app.all("/oauth/garena", async (_req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// catch-all — retorna sucesso pra qualquer endpoint do jogo
-// log mostra no Railway o que o jogo está chamando
 app.use((req, res) => {
   console.log(`[FF] ${req.method} ${req.path}`, JSON.stringify(req.body ?? {}));
   res.json({ ret: 0, result: 0, message: "ok", data: {} });
 });
-
-// ── error handler ────────────────────────────────────────────────
 
 app.use((err, _req, res, _next) => {
   console.error(err);
